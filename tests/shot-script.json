@@ -1,0 +1,41 @@
+{
+  "rules": [
+    {
+      "when": "turn it down",
+      "rounds": [
+        {
+          "tool_calls": [
+            {
+              "name": "volume.set",
+              "arguments": {
+                "change": -20
+              }
+            }
+          ]
+        },
+        {
+          "content": "Done. The speakers are at 20% now."
+        },
+        {
+          "tool_calls": [
+            {
+              "name": "media.status",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "tool_calls": [
+            {
+              "name": "screen.lock",
+              "arguments": {}
+            }
+          ]
+        },
+        {
+          "content": "Locked."
+        }
+      ]
+    }
+  ]
+}

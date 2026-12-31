@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Orby
+GenericName=Assistant
+Comment=Ask questions and get things done
+Keywords=AI;assistant;chat;ask;
+Icon=org.orbylis.orby
+Exec=orbylis-orby
+StartupNotify=true
+Categories=Utility;GTK;
+DBusActivatable=true
+X-Orbylis-RequiresAI=true

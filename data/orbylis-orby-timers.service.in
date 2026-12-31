@@ -1,0 +1,14 @@
+[Unit]
+Description=Orby's timers and reminders
+PartOf=graphical-session.target
+After=graphical-session.target
+# Only while something waits
+ConditionPathExists=%S/orby/timers.json
+
+[Service]
+ExecStart=@libexecdir@/orbylis-orby-timers
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

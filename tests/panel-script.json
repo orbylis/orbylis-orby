@@ -1,0 +1,4 @@
+{"rules": [{"when": "add the meeting", "rounds": [
+    {"tool_calls": [{"name": "app.document.append", "arguments": {"text": "Friday"}}]},
+    {"content": "Suggested."}
+]}]}

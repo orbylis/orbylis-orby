@@ -1,0 +1,4 @@
+{"rules": [{"when": "mute the speakers", "rounds": [
+    {"tool_calls": [{"name": "volume.set", "arguments": {"muted": true}}]},
+    {"content": "Muted."}
+]}]}

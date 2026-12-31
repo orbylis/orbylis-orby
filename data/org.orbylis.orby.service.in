@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.orbylis.orby
+Exec=@bindir@/orbylis-orby --gapplication-service

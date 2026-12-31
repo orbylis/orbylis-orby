@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later; SPDX-FileCopyrightText: 2026 Orbylis Desktop -->
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <path fill="url(#gpa:foreground) #555761" class="foreground" fill-rule="evenodd" d="M8 1a7 7 0 1 0 0 14A7 7 0 0 0 8 1Zm0 1.5a5.5 5.5 0 1 1 0 11 5.5 5.5 0 0 1 0-11Z"/>
+  <path fill="url(#gpa:foreground) #555761" class="foreground" d="M4.5 7a.75.75 0 0 1 1.500 0v2a.75.75 0 0 1-1.500 0V7Zm2.750-2a.75.75 0 0 1 1.500 0v6a.75.75 0 0 1-1.500 0V5Zm2.750 2a.75.75 0 0 1 1.500 0v2a.75.75 0 0 1-1.500 0V7Z"/>
+</svg>

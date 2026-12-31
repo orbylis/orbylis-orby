@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.orbylis.orby" path="/org/orbylis/orby/">
+    <key name="backend" type="s">
+      <choices>
+        <choice value="model"/>
+        <choice value="agent"/>
+      </choices>
+      <default>'model'</default>
+      <summary>What answers</summary>
+      <description>"model": a model on this computer, a paired one or a cloud provider's; "agent": a coding agent.</description>
+    </key>
+    <key name="agent" type="s">
+      <default>''</default>
+      <summary>The coding agent that answers</summary>
+      <description>The agent's id, such as "claude"; empty for the one agents use by default.</description>
+    </key>
+    <key name="agent-model" type="s">
+      <default>''</default>
+      <summary>The model the agent uses for Orby</summary>
+      <description>"cloud:ID", "local:ID" or "local:", as orbylis-agent --models lists them; empty for the agent's own choice.</description>
+    </key>
+    <key name="share-personal-data" type="b">
+      <default>false</default>
+      <summary>Share your own data with cloud models</summary>
+      <description>Whether Orby may send what it reads in your apps, mail, calendar and tasks to a model of a cloud provider. Private windows and encrypted mail are never sent.</description>
+    </key>
+    <key name="folders" type="mas">
+      <default>nothing</default>
+      <summary>Folders Orby may find and read files in</summary>
+      <description>Full paths. Unset for Documents, Downloads, Music, Pictures and Videos; an empty list for none.</description>
+    </key>
+    <key name="hotword" type="b">
+      <default>false</default>
+      <summary>Listen for "Hey Orby"</summary>
+      <description>Whether the microphone is listened to for the words "Hey Orby". The listening happens on this computer and nothing is kept.</description>
+    </key>
+    <key name="speak" type="s">
+      <choices>
+        <choice value="voice"/>
+        <choice value="always"/>
+        <choice value="never"/>
+      </choices>
+      <default>'voice'</default>
+      <summary>When answers are spoken</summary>
+      <description>"voice": answers to spoken requests; "always": typed ones too; "never": none.</description>
+    </key>
+    <key name="voice" type="s">
+      <default>'af_bella'</default>
+      <summary>The voice Orby speaks with</summary>
+      <description>A voice of the Kokoro model, such as "bf_emma", or "system" for the computer's own speech voice.</description>
+    </key>
+    <key name="speed" type="d">
+      <range min="0.5" max="2.0"/>
+      <default>1.0</default>
+      <summary>How fast Orby speaks</summary>
+    </key>
+    <key name="volume" type="d">
+      <range min="0.1" max="1.5"/>
+      <default>1.0</default>
+      <summary>How loud Orby speaks, within the computer's volume</summary>
+    </key>
+  </schema>
+</schemalist>

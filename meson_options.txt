@@ -1,0 +1,3 @@
+option('screenshot', type: 'boolean', value: false, description: 'Build the tool that pictures the window off-screen')
+option('sherpa_includedir', type: 'string', value: '', description: 'Where the sherpa-onnx headers are, if not in the usual place')
+option('sherpa_libdir', type: 'string', value: '', description: 'Where the sherpa-onnx libraries are, if not in the usual place')

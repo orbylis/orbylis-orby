@@ -1,0 +1,10 @@
+{"rules": [
+    {"when": "mute the speakers", "rounds": [
+        {"tool_calls": [{"name": "volume.set", "arguments": {"muted": true}}]},
+        {"content": "Muted. Say the word when you want the sound back."}
+    ]},
+    {"when": "type this for me", "rounds": [
+        {"tool_calls": [{"name": "dictation.start", "arguments": {}}]},
+        {"content": "Go ahead."}
+    ]}
+]}
