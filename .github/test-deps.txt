@@ -1,0 +1,4 @@
+# The agent test runs the real orbylis-agent around a stand-in Claude Code
+orbylis-agent
+dbus-daemon
+gtk4
