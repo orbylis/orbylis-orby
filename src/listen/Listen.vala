@@ -14,6 +14,7 @@ class Orby.Listen : Object {
 
     private Microphone microphone = new Microphone ();
     private Sherpa.Kws kws;
+    private Gst.DeviceMonitor devices = new Gst.DeviceMonitor ();
     private GLib.Settings settings;
     private DBusConnection bus;
     private MainLoop loop = new MainLoop ();
@@ -72,6 +73,18 @@ class Orby.Listen : Object {
         update ();
     }
 
+    // A microphone that came or went: open the one in use afresh
+    private void watch_devices () {
+        devices.add_filter ("Audio/Source", null);
+        devices.get_bus ().add_watch (Priority.DEFAULT, (bus, message) => {
+            if (message.type == Gst.MessageType.DEVICE_ADDED || message.type == Gst.MessageType.DEVICE_REMOVED) {
+                microphone.settle ();
+            }
+            return Source.CONTINUE;
+        });
+        if (!devices.start ()) warning ("Changes of microphone will not be noticed");
+    }
+
     private async int start () {
         var source = SettingsSchemaSource.get_default ();
         if (source.lookup ("org.orbylis.orby", true) == null) return 1;
@@ -95,6 +108,8 @@ class Orby.Listen : Object {
                 update ();
             });
         microphone.heard.connect (take);
+        microphone.failed.connect (() => microphone.settle ());
+        watch_devices ();
         settings.changed["hotword"].connect (() => {
             if (!settings.get_boolean ("hotword")) loop.quit ();
         });

@@ -254,6 +254,8 @@ async void run_tests (Gtk.Application app) throws Error {
     yield settle (900);
     assert (music.playback_status == "Playing");
 
+    yield settling_microphone ();
+
     if (!voices) return;
 
     // What is heard as "Hey Orby" is what the voice says, and near misses are not
@@ -283,6 +285,25 @@ async void run_tests (Gtk.Application app) throws Error {
     Settings.sync ();
     yield listener.wait_check_async ();
     print ("orby voice: speech and wake word checks ran\n");
+}
+
+// Let go of after a failure or a change of devices, the microphone stays shut for a moment and then opens again
+static async void settling_microphone () throws Error {
+    var before = Environment.get_variable ("ORBY_AUDIO_SOURCE");
+    Environment.set_variable ("ORBY_AUDIO_SOURCE", "audiotestsrc is-live=true", true);
+    var microphone = new Orby.Microphone ();
+    assert (microphone.start () && microphone.running);
+    microphone.settle ();
+    assert (!microphone.running);
+    assert (microphone.start () && !microphone.running);
+    yield settle (3200);
+    assert (microphone.start () && microphone.running);
+    var heard_again = false;
+    microphone.heard.connect (() => heard_again = true);
+    for (var i = 0; i < 100 && !heard_again; i++) yield settle (50);
+    assert (heard_again);
+    microphone.stop ();
+    Environment.set_variable ("ORBY_AUDIO_SOURCE", before, true);
 }
 
 // A recording's samples at 16 kHz, with the quiet after it that a room gives

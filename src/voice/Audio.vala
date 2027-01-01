@@ -11,14 +11,26 @@ class Orby.Microphone : Object {
     private Gst.Pipeline? pipeline = null;
     private Gst.App.Sink sink;
     private uint poll = 0;
+    private int64 not_before = 0;
+    // How long devices are given to come back before the microphone is opened again
+    private const int64 SETTLE = 3 * TimeSpan.SECOND;
 
     public signal void heard (float[] samples);
     public signal void failed (string why);
 
     public bool running { get { return pipeline != null; } }
 
+    /*
+     * Lets go of the microphone for a moment, after it failed or the devices changed. A recording kept across a device
+     * that is unplugged and plugged in again can end up with two inputs mixed, which the wake word is not heard in.
+     */
+    public void settle () {
+        stop ();
+        not_before = get_monotonic_time () + SETTLE;
+    }
+
     public bool start () {
-        if (pipeline != null) return true;
+        if (pipeline != null || get_monotonic_time () < not_before) return true;
         var source = Environment.get_variable ("ORBY_AUDIO_SOURCE");
         if (source == null) {
             // The role lights the panel's microphone indicator, as for any recording
