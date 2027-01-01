@@ -116,6 +116,33 @@ static async void run_tests () throws Error {
     yield player_call.undo ();
     assert ("previous" in player.asked);
 
+    // Held while Orby listens or speaks: paused, then started again
+    player.asked = {};
+    player.playback_status = "Playing";
+    yield Orby.MediaPack.hold ();
+    player.playback_status = "Paused";
+    assert (player.asked.length == 1 && player.asked[0] == "pause");
+    // To the model it is still playing; asked to skip it stays quiet, and asked to play it waits
+    reply = yield runner.call_tool ("media.status", "{}");
+    assert ("(playing)" in reply);
+    player.asked = {};
+    yield runner.call_tool ("media.control", "{\"action\": \"next\"}");
+    assert (player.asked.length == 2 && player.asked[0] == "next" && player.asked[1] == "pause");
+    player.asked = {};
+    yield runner.call_tool ("media.control", "{\"action\": \"play\"}");
+    assert (player.asked.length == 0);
+    yield Orby.MediaPack.resume ();
+    assert (player.asked.length == 1 && player.asked[0] == "play");
+    // Asked to pause, it does not start again afterwards
+    player.playback_status = "Playing";
+    yield Orby.MediaPack.hold ();
+    player.playback_status = "Paused";
+    yield runner.call_tool ("media.control", "{\"action\": \"pause\"}");
+    player.asked = {};
+    yield Orby.MediaPack.resume ();
+    assert (player.asked.length == 0);
+    player.playback_status = "Playing";
+
     runner.begin_turn ("open my notes");
     reply = yield runner.call_tool ("apps.open", "{\"name\": \"test note\"}");
     assert (last.state == Marble.CallState.DONE && "Test Notes" in reply);

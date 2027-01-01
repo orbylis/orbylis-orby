@@ -14,6 +14,24 @@ public class FakeDictation : Object {
     }
 }
 
+[DBus (name = "org.mpris.MediaPlayer2.Player")]
+public class FakeMusic : Object {
+    internal int pauses = 0;
+    internal int plays = 0;
+    public string playback_status { owned get; set; default = "Playing"; }
+    public HashTable<string, Variant> metadata {
+        owned get { return new HashTable<string, Variant> (str_hash, str_equal); }
+    }
+    public void pause () throws DBusError, IOError {
+        pauses++;
+        playback_status = "Paused";
+    }
+    public void play () throws DBusError, IOError {
+        plays++;
+        playback_status = "Playing";
+    }
+}
+
 [DBus (name = "org.orbylis.orby.Voice1")]
 public class FakeOrby : Object {
     internal string actions = "";
@@ -114,6 +132,10 @@ async void run_tests (Gtk.Application app) throws Error {
     yield bus.call ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
                     new Variant ("(su)", "com.canonical.Myna.Dictation", 0), null, DBusCallFlags.NONE, -1);
     fake_myna ();
+    var music = new FakeMusic ();
+    bus.register_object ("/org/mpris/MediaPlayer2", music);
+    yield bus.call ("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "RequestName",
+                    new Variant ("(su)", "org.mpris.MediaPlayer2.music", 0), null, DBusCallFlags.NONE, -1);
     write_wav ("speech.wav", 0.4, 0.8, 2.0);
     write_wav ("silence.wav", 0, 0, 6.0);
     write_wav ("tone.wav", 0.2, 1.0, 0);
@@ -136,6 +158,9 @@ async void run_tests (Gtk.Application app) throws Error {
     yield voice.listen (false);
     assert (recognitions == 1);
     assert (!window.visible && !voice.speaker.speaking);
+    // The music stopped for the question and the answer, and went on afterwards
+    yield settle (300);
+    assert (music.pauses == 1 && music.plays == 1);
     var log = "";
     FileUtils.get_contents (Environment.get_variable ("FAKE_WPCTL_LOG"), out log);
     assert ("set-mute @DEFAULT_AUDIO_SINK@ 1" in log);
@@ -174,6 +199,8 @@ async void run_tests (Gtk.Application app) throws Error {
     source ("silence.wav");
     yield voice.listen (false);
     assert (recognitions == 1);
+    yield settle (300);
+    assert (music.pauses == music.plays && music.playback_status == "Playing");
 
     // The talk key: it listens until the key is let go
     source ("tone.wav");
@@ -220,7 +247,12 @@ async void run_tests (Gtk.Application app) throws Error {
     assert (recognitions == 3);
     yield voice.dictate ();
     assert (dictation.toggled == 2);
+    // The music stays quiet for as long as words are being taken down
+    yield settle (900);
+    assert (music.playback_status == "Paused");
     dictation.state = "idle";
+    yield settle (900);
+    assert (music.playback_status == "Playing");
 
     if (!voices) return;
 

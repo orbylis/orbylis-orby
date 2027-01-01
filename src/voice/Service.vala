@@ -125,8 +125,15 @@ public class Orby.VoiceService : Object {
     public async void sample (string voice, BusName sender) throws DBusError, IOError {
         yield admit (sender);
         var settings = new GLib.Settings (Assistant.APP_ID);
-        speaker.say.begin (_("Hello, I am Orby. It is twelve degrees and cloudy."), voice, settings.get_double ("speed"),
+        sample_said.begin (_("Hello, I am Orby. It is twelve degrees and cloudy."), voice, settings.get_double ("speed"),
                            settings.get_double ("volume"));
+    }
+
+    // Played with the music paused, as anything Orby says is
+    private async void sample_said (string text, string voice, double speed, double volume) {
+        yield MediaPack.hold ();
+        yield speaker.say (text, voice, speed, volume);
+        yield MediaPack.resume ();
     }
 
     public async void set_hotword (bool listen, BusName sender) throws DBusError, IOError {

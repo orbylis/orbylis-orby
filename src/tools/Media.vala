@@ -17,12 +17,57 @@ class Orby.MediaPack : Marble.ToolPack {
         public string status;
         public string title = "";
         public string artist = "";
+        // Paused by Orby, and to go on
+        public bool waiting = false;
     }
 
     private static async Variant fetch (DBusConnection bus, string name, string iface, string property) throws Error {
         var reply = yield bus.call (name, PATH, "org.freedesktop.DBus.Properties", "Get", new Variant ("(ss)", iface, property),
                                     new VariantType ("(v)"), DBusCallFlags.NONE, 2000);
         return reply.get_child_value (0).get_variant ();
+    }
+
+    // Players Orby paused to listen or to speak, which go on afterwards. To the tools they are still playing.
+    private static GenericArray<string>? held = null;
+
+    private static bool is_held (string bus_name) {
+        return held != null && held.find_with_equal_func (bus_name, str_equal);
+    }
+
+    private static async void tell (string bus_name, string method) throws Error {
+        var bus = yield Bus.get (BusType.SESSION);
+        yield bus.call (bus_name, PATH, PLAYER, method, null, null, DBusCallFlags.NONE, 2000);
+    }
+
+    /** Pauses whatever is playing, until resume () */
+    public static async void hold () {
+        if (held == null) held = new GenericArray<string> ();
+        try {
+            var found = yield players ();
+            foreach (var p in found.data) {
+                if (p.status != "Playing" || p.waiting) continue;
+                // Noted first, so that a resume () that comes while it is pausing sees it
+                if (!is_held (p.bus_name)) held.add (p.bus_name);
+                yield tell (p.bus_name, "Pause");
+            }
+        } catch (Error e) {
+            debug ("%s", e.message);
+        }
+    }
+
+    /** Lets what hold () paused go on, unless it has been stopped or started since */
+    public static async void resume () {
+        if (held == null) return;
+        var names = (owned) held;
+        held = null;
+        foreach (var bus_name in names.data) {
+            try {
+                var bus = yield Bus.get (BusType.SESSION);
+                if ((yield fetch (bus, bus_name, PLAYER, "PlaybackStatus")).get_string () == "Paused") yield tell (bus_name, "Play");
+            } catch (Error e) {
+                debug ("%s: %s", bus_name, e.message);
+            }
+        }
     }
 
     /** The players there are, the one that is playing first */
@@ -37,6 +82,10 @@ class Orby.MediaPack : Marble.ToolPack {
             try {
                 var p = new Running () { bus_name = bus_name, name = bus_name.substring (PREFIX.length) };
                 p.status = (yield fetch (bus, bus_name, PLAYER, "PlaybackStatus")).get_string ();
+                if (p.status == "Paused" && is_held (bus_name)) {
+                    p.waiting = true;
+                    p.status = "Playing";
+                }
                 try {
                     p.name = (yield fetch (bus, bus_name, "org.mpris.MediaPlayer2", "Identity")).get_string ();
                 } catch (Error e) {
@@ -105,8 +154,17 @@ class Orby.MediaPack : Marble.ToolPack {
             var all = yield players ();
             if (all.length == 0) throw new Marble.ToolError.FAILED ("No player is open.");
             var player = all[0];
-            var bus = yield Bus.get (BusType.SESSION);
-            yield bus.call (player.bus_name, PATH, PLAYER, method, null, null, DBusCallFlags.NONE, 2000);
+            // A player held for the conversation starts when Orby is done, not over its voice
+            var waiting = is_held (player.bus_name);
+            if (action == "pause") {
+                // Asked to be quiet: nothing starts again afterwards
+                held = null;
+                yield tell (player.bus_name, method);
+            } else if (action != "play" || !waiting) {
+                yield tell (player.bus_name, method);
+                // Some players start playing when they skip
+                if (waiting) yield tell (player.bus_name, "Pause");
+            }
             var result = new Marble.ToolResult ("Told %s to %s.".printf (player.name, action));
             var back = action == "next" ? "Previous" : action == "previous" ? "Next"
                 : player.status == "Playing" ? "Play" : "Pause";
@@ -123,8 +181,7 @@ class Orby.MediaPack : Marble.ToolPack {
         public override async void undo (Marble.ToolContext ctx, Json.Object args, Marble.ToolResult done) throws Error {
             string bus_name, method;
             done.undo_data.get ("(ss)", out bus_name, out method);
-            var bus = yield Bus.get (BusType.SESSION);
-            yield bus.call (bus_name, PATH, PLAYER, method, null, null, DBusCallFlags.NONE, 2000);
+            yield tell (bus_name, method);
         }
 
         public override string describe (Json.Object args) {

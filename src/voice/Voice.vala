@@ -16,6 +16,9 @@ class Orby.Voice : Object {
     private bool answering = false;
     private bool dictate_after = false;
     private int turn = 0;
+    // Music is paused while a spoken request is handled, and while anything is said
+    private bool in_turn = false;
+    private int saying = 0;
 
     public Speaker speaker { get; private set; default = new Speaker (); }
 
@@ -63,6 +66,18 @@ class Orby.Voice : Object {
 
     /** Stops listening, answering and speaking */
     public void stop () {
+        hush ();
+        rest ();
+    }
+
+    // The turn is over: what was paused for it goes on, once nothing is being said
+    private void rest () {
+        in_turn = false;
+        if (saying == 0) MediaPack.resume.begin ();
+    }
+
+    // As stop (), for when another turn follows at once and the music stays paused
+    private void hush () {
         turn++;
         if (hearing != null) hearing.stop ();
         hearing = null;
@@ -81,13 +96,21 @@ class Orby.Voice : Object {
     public async void listen (bool held) {
         // Words being typed are not for Orby
         if (yield Dictation.busy ()) return;
-        stop ();
+        hush ();
         var mine = turn;
         if (!Dictation.ready ()) {
+            rest ();
             window.offer_voice_setup ();
             return;
         }
         yield assistant.look_around ();
+        in_turn = true;
+        yield MediaPack.hold ();
+        // Stopped while the players were pausing
+        if (mine != turn) {
+            if (!in_turn) MediaPack.resume.begin ();
+            return;
+        }
         overlay.show_state (Orb.State.LISTENING);
         var ears = new Hearing (new Marble.Myna (Dictation.server_socket ()));
         ears.level.connect ((value) => overlay.level (value));
@@ -102,12 +125,14 @@ class Orby.Voice : Object {
             warning ("Could not hear: %s", e.message);
             overlay.show_said (_("What you said could not be recognised"));
             overlay.done (3000);
+            rest ();
             return;
         }
         if (mine != turn) return;
         hearing = null;
         if (words == "") {
             overlay.done (0);
+            rest ();
             return;
         }
         yield take (words);
@@ -135,6 +160,7 @@ class Orby.Voice : Object {
             // Something went wrong; the window says what
             window.present ();
             overlay.done (0);
+            rest ();
             return;
         }
         overlay.show_said (Speaker.plain (reply));
@@ -146,19 +172,28 @@ class Orby.Voice : Object {
         } else {
             overlay.done (8000);
         }
+        rest ();
     }
 
     public async void say (string text) {
+        saying++;
+        yield MediaPack.hold ();
         yield speaker.say (text, settings.get_string ("voice"), settings.get_double ("speed"), settings.get_double ("volume"));
+        saying--;
+        if (saying == 0 && !in_turn) yield MediaPack.resume ();
     }
 
     /** Types what is said into the field the person was in */
     public async void dictate () {
-        stop ();
+        hush ();
+        var mine = turn;
         if (!Dictation.ready ()) {
+            rest ();
             window.offer_voice_setup ();
             return;
         }
+        in_turn = true;
+        yield MediaPack.hold ();
         var was_shown = window.visible;
         window.visible = false;
         try {
@@ -168,5 +203,15 @@ class Orby.Voice : Object {
             window.present ();
             window.show_note (_("Dictation could not be started: %s").printf (e.message));
         }
+        rest_after_dictation.begin (mine);
+    }
+
+    // The music waits until the words have been taken down
+    private async void rest_after_dictation (int mine) {
+        do {
+            Timeout.add (500, rest_after_dictation.callback);
+            yield;
+        } while (mine == turn && (yield Dictation.busy ()));
+        if (mine == turn) rest ();
     }
 }
