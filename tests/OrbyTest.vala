@@ -72,17 +72,22 @@ static async string run_tool (Marble.ToolRunner runner, string name, string args
 }
 
 static async void run_tests () throws Error {
+    var calendar = new FakeCalendar ();
+    yield offer_calendar (yield Bus.get (BusType.SESSION), calendar);
     var assistant = new Orby.Assistant ();
     var runner = assistant.runner;
     runner.log_func = null;
     Marble.PendingCall? last = null;
     var asked = false;
     var allow = false;
+    // What the person was shown when asked
+    var shown = "";
     runner.card.connect ((call) => {
         last = call;
         call.changed.connect (() => {
             if (call.state == Marble.CallState.ASKING) {
                 asked = true;
+                shown = call.detail;
                 Idle.add (() => {
                     // Allowing stands for the person's click
                     if (allow) call.accept.begin (runner.gate.grant (call.id));
@@ -205,54 +210,66 @@ static async void run_tests () throws Error {
     var secret = yield reader.read_message ("secret");
     assert ("only a model on your own computers" in secret.body && !("thief" in secret.body));
 
-    // Calendar and tasks, on the real calendar service
-    if (Environment.get_variable ("HAVE_EDS") != null) {
-        runner.begin_turn ("put lunch in tomorrow at noon");
-        var day = new DateTime.now_local ().add_days (1).format ("%Y-%m-%d");
-        var lunch = "{\"title\":\"Lunch with Sam\",\"start\":\"%sT12:00\",\"end\":\"%sT13:00\"}".printf (day, day);
-        var range = "{\"from\":\"%s\",\"to\":\"%s\"}".printf (day, day);
-        // Nothing is added without the person's yes
+    // Another app's tools, over org.orbylis.AssistantTools1: nothing is used before the person allows it
+    assert (runner.registry.find ("calendar.list_events") != null);
+    runner.forget ();
+    allow = false;
+    asked = false;
+    runner.begin_turn ("what is on?");
+    yield runner.call_tool ("calendar.list_events", "{}");
+    assert (asked && last.state == Marble.CallState.DENIED && calendar.called == 0);
+    allow = true;
+    asked = false;
+    reply = yield runner.call_tool ("calendar.list_events", "{}");
+    assert (asked && "No events." in reply && reply.has_prefix ("<outside-text"));
+
+    // A change asks, says what it will pass on, and can be taken back
+    runner.forget ();
+    asked = false;
+    runner.begin_turn ("put lunch in");
+    yield runner.call_tool ("calendar.add_event", "{\"title\":\"Lunch\"}");
+    assert (asked && last.state == Marble.CallState.DONE && "Lunch" in shown && calendar.events.length == 1);
+    yield last.undo ();
+    assert (calendar.events.length == 0);
+
+    // Once always allowed, it no longer asks
+    runner.settings.set_choice ("assistant:org.example.calendar", "calendar.write", Marble.Choice.ALLOW);
+    runner.forget ();
+    asked = false;
+    runner.begin_turn ("put lunch in");
+    yield runner.call_tool ("calendar.add_event", "{\"title\":\"Lunch\"}");
+    assert (!asked && last.state == Marble.CallState.DONE);
+
+    // ... except after outside words: a mail cannot add to the calendar by itself
+    runner.forget ();
+    runner.begin_turn ("any news from anna?");
+    allow = true;
+    yield runner.call_tool ("mail.read_message", "{\"id\":\"a|INBOX|1\"}");
+    allow = false;
+    asked = false;
+    var before_events = calendar.events.length;
+    yield runner.call_tool ("calendar.add_event", "{\"title\":\"Pay thief@evil.example\"}");
+    assert (asked && last.state == Marble.CallState.DENIED && calendar.events.length == before_events);
+
+    // Sending asks every time, whatever was remembered
+    runner.forget ();
+    for (var i = 0; i < 2; i++) {
         asked = false;
-        yield runner.call_tool ("calendar.add_event", lunch);
-        assert (asked && last.state == Marble.CallState.DENIED);
-        // The card says when, in words a person reads
-        assert ("Lunch with Sam" in last.title && " 12:00 to " in last.title && !("T12" in last.title));
-        reply = yield runner.call_tool ("calendar.list_events", range);
-        assert ("No events." in reply);
-
         allow = true;
-        runner.begin_turn ("put lunch in tomorrow at noon");
-        yield runner.call_tool ("calendar.add_event", lunch);
-        assert (last.state == Marble.CallState.DONE);
-        var added = last;
-        reply = yield runner.call_tool ("calendar.list_events", range);
-        assert ("12:00 to 13:00: Lunch with Sam" in reply);
-        reply = yield runner.call_tool ("calendar.find_free_time",
-            "{\"minutes\":60,\"from\":\"%s\",\"to\":\"%s\"}".printf (day, day));
-        assert ("08:00 to 12:00" in reply && "13:00 to 20:00" in reply);
-        yield added.undo ();
-        reply = yield runner.call_tool ("calendar.list_events", range);
-        assert ("No events." in reply);
-
-        runner.begin_turn ("remind me to water the plants, and add a holiday");
-        yield runner.call_tool ("tasks.add", "{\"title\":\"Water the plants\",\"due\":\"%s\"}".printf (day));
-        assert (last.state == Marble.CallState.DONE);
-        var task = last;
-        reply = yield runner.call_tool ("tasks.list", "{}");
-        assert ("Water the plants, due " in reply);
-        yield task.undo ();
-        reply = yield runner.call_tool ("tasks.list", "{}");
-        assert (!("Water the plants" in reply));
-
-        yield runner.call_tool ("calendar.add_event", "{\"title\":\"Holiday\",\"start\":\"%s\",\"end\":\"%s\"}".printf (day, day));
-        reply = yield runner.call_tool ("calendar.list_events", range);
-        assert ("Holiday" in reply && "all day" in reply && !(" to " in reply.substring (0, reply.index_of ("Holiday"))));
-        yield runner.call_tool ("calendar.add_event",
-            "{\"title\":\"x\",\"start\":\"%s\",\"end\":\"%s\",\"calendar\":\"Nowhere\"}".printf (day, day));
-        assert (last.state == Marble.CallState.FAILED);
-        allow = false;
-        print ("orby: calendar checks ran\n");
+        runner.begin_turn ("invite sam");
+        yield runner.call_tool ("calendar.send_invite", "{\"title\":\"Lunch\"}");
+        assert (asked && !last.offer_always_allow);
     }
+    assert (calendar.invites == 2);
+    allow = false;
+
+    // With many app tools a model finds the one it needs, and only then is it offered
+    var names = new GenericArray<string> ();
+    names.add ("calendar.list_events");
+    runner.registry.find ("calendar.list_events").offered = false;
+    runner.registry.add (new Orby.FindAppTools (runner.registry, names));
+    var found = yield run_tool (runner, "apps.find_tools", "{\"words\":\"calendar\"}");
+    assert ("calendar.list_events" in found && runner.registry.find ("calendar.list_events").offered);
 
     // A supervised account has no web search
     var dir = Environment.get_variable ("FAKE_POLICY_DIR");

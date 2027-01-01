@@ -4,13 +4,20 @@ Orby, the assistant of Orbylis Desktop: a chat window opened with Super+Space, a
 paired computer or a cloud provider. See ADR 0061.
 
 It can search the web, tell the weather (from `orbylis-weather`, as the panel does), change the volume, control the music, open apps, lock or suspend the computer
-and change a few settings. It can read your calendar and tasks and add to them, and search and read your mail and draft
-replies for you to send.
+and change a few settings. Installed apps offer it more: Calendar and Tasks let it read and add to them, and Mail lets it
+search and read your mail and draft replies for you to send.
 
 You can also talk to it: hold Super+Alt+V, use its microphone button, or turn on "Hey Orby" in AI Settings. It answers
 out loud, and "Hey Orby, take dictation" types what you say into the app you were in. Speech is recognised and spoken on
 this computer. Changes that cannot be undone, or that follow text from outside, ask first. It is absent when
 AI is turned off, and web search is off for supervised accounts.
+
+## Tools from apps
+
+Any app can offer Orby tools over D-Bus with `org.orbylis.AssistantTools1`, without using any Orbylis library; the guide
+for app developers is `assistant-tools.md` in the docs repository. Orby asks you the first time an app's tool is used, in
+words the app chose, and you can take the permission back on the Orby page of AI Settings. Tools that send, pay, run
+commands or delete for good are asked about every time.
 
 When the window you were in has its Ask panel open, Orby shows "Working with ..." and can use what the panel shows
 and suggest changes there; you accept them in that app.

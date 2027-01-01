@@ -113,8 +113,17 @@ static async void run_tests () throws Error {
     yield request_name (bus, "org.orbylis.gala.DesktopIntegration");
     yield request_name (bus, "org.orbylis.orby");
 
+    yield offer_calendar (bus, new FakeCalendar ());
     var assistant = new Orby.Assistant ();
     assistant.runner.log_func = null;
+    // The first use of an app's tool is asked about; allowing stands for the person's click
+    assistant.runner.card.connect ((call) => call.changed.connect (() => {
+        if (call.state != Marble.CallState.ASKING) return;
+        Idle.add (() => {
+            call.accept.begin (assistant.runner.gate.grant (call.id));
+            return false;
+        });
+    }));
     var notices = new StringBuilder ();
     assistant.notice.connect ((text) => notices.append (text + "\n"));
     assistant.consent_needed.connect ((model, answer) => answer (true, false));
@@ -156,7 +165,7 @@ static async void run_tests () throws Error {
     assert ("allow it in Orby settings" in notices.str && (yield reads (bus)) == 1);
     // Nor the person's calendar and tasks
     assert (!assistant.runner.registry.find ("calendar.list_events").offered);
-    assert ((yield assistant.runner.call_tool ("tasks.list", "{}")).has_prefix ("There is no tool"));
+    assert ((yield assistant.runner.call_tool ("calendar.list_events", "{}")).has_prefix ("There is no tool"));
 
     new GLib.Settings ("org.orbylis.orby").set_boolean ("share-personal-data", true);
     yield test_call (bus, "SetPrivate", new Variant ("(b)", true));

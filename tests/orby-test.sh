@@ -17,12 +17,10 @@ chmod +x $work/bin/wpctl
 printf '[Desktop Entry]\nType=Application\nName=Test Notes\nExec=true\n' > $work/data/applications/test-notes.desktop
 printf '[Desktop Entry]\nType=Application\nName=Mail\nExec=true\n' > $work/data/applications/org.orbylis.mail.desktop
 
-# The calendar service, if this system has it, with an empty home of its own
-mkdir -p $work/services $work/home
-for name in Sources5 Calendar8; do
-    f=/usr/share/dbus-1/services/org.gnome.evolution.dataserver.$name.service
-    if [ -f $f ]; then cp $f $work/services/; export HAVE_EDS=1; fi
-done
+# An app that offers tools; the test itself answers for it
+printf '[Desktop Entry]\nType=Application\nName=Calendar\nExec=true\nImplements=org.orbylis.AssistantTools1;\n' \
+    > $work/data/applications/org.example.calendar.desktop
+mkdir -p $work/home
 export HOME=$work/home XDG_CACHE_HOME=$work/cache
 
 export PATH=$work/bin:$PATH FAKE_WPCTL_LOG=$work/wpctl.log FAKE_POLICY_DIR=$work/policy ORBYLIS_AI_POLICY_DIR=$work/nothing
@@ -34,7 +32,6 @@ for i in $(seq 50); do [ -S $work/api.sock ] && break; sleep 0.1; done
 # A bus of its own, so that nothing here reaches the desktop's players, pairing or screen
 cat > $work/bus.conf <<BUS
 <busconfig><type>session</type><listen>unix:dir=$work</listen><auth>EXTERNAL</auth>
-<servicedir>$work/services</servicedir>
 <policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy></busconfig>
 BUS
 ${DBUS_DAEMON:-dbus-daemon} --config-file=$work/bus.conf --nofork --print-address=3 3>$work/address &

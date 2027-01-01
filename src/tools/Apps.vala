@@ -75,3 +75,52 @@ class Orby.AppsPack : Marble.ToolPack {
         registry.add (new Open ());
     }
 }
+
+// In place of every app's tools when there are many: the model says what it needs, and those are added to the question
+class Orby.FindAppTools : Marble.Tool {
+    public const string NAME = "apps.find_tools";
+    private const int MOST = 8;
+
+    private weak Marble.ToolRegistry registry;
+    private GenericArray<string> names;
+
+    public FindAppTools (Marble.ToolRegistry registry, GenericArray<string> names) {
+        Object (name: NAME, description: "Find tools that installed apps offer, such as for mail, the calendar or tasks. "
+                    + "Give a few words for what you need; the tools found can then be used.",
+                schema: "{\"type\":\"object\",\"properties\":{\"words\":{\"type\":\"string\"}},\"required\":[\"words\"]}",
+                tier: Marble.ToolTier.READ, permissions: new string[] { "apps.list" });
+        this.registry = registry;
+        this.names = names;
+    }
+
+    public override async Marble.ToolResult execute (Marble.ToolContext ctx, Json.Object args) throws Error {
+        var words = args.get_string_member_with_default ("words", "").casefold ().split (" ");
+        var scores = new int[names.length];
+        var best = 0;
+        for (var i = 0; i < names.length; i++) {
+            unowned var tool = registry.find (names[i]);
+            var about = "%s %s %s".printf (tool.name, tool.owner.name, tool.description).casefold ();
+            foreach (var word in words) {
+                if (word.length > 2 && word in about) scores[i]++;
+            }
+            best = int.max (best, scores[i]);
+        }
+        var found = new StringBuilder ();
+        var count = 0;
+        // The best matches first
+        for (var score = best; score > 0 && count < MOST; score--) {
+            for (var i = 0; i < names.length && count < MOST; i++) {
+                if (scores[i] != score) continue;
+                unowned var tool = registry.find (names[i]);
+                tool.offered = true;
+                found.append_printf ("%s: %s\n", tool.name, tool.description);
+                count++;
+            }
+        }
+        return new Marble.ToolResult (count > 0 ? found.str : "No app offers a tool for that.");
+    }
+
+    public override string describe (Json.Object args) {
+        return _("Look for a tool in your apps");
+    }
+}

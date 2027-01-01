@@ -34,6 +34,15 @@ class Orby.Assistant : Object {
     // The paired computer each of its models is reached through
     private HashTable<Marble.ChatModel, Marble.ModelsClient> paired = new HashTable<Marble.ChatModel, Marble.ModelsClient> (direct_hash, direct_equal);
     private DesktopSettings desktop = new DesktopSettings ();
+    // The apps that offer tools over org.orbylis.AssistantTools1
+    private Marble.AssistantTools apps = new Marble.AssistantTools ();
+    private bool apps_stale = true;
+    // The names registered for them, for the question's tools from the app in use, and those held back until looked for
+    private GenericArray<string> provided = new GenericArray<string> ();
+    private GenericArray<string> active = new GenericArray<string> ();
+    // More tools than this, and a model here is given a way to look for them instead
+    private const int MANY_TOOLS = 24;
+    // For an installed Mail that does not offer its tools that way yet; stays for one release
     private Mail mail = new Mail ();
     // The tools on the person's own data: not for a model elsewhere unless they allow it
     private string[] personal = {};
@@ -59,26 +68,12 @@ class Orby.Assistant : Object {
             registry.add_pack (new Marble.SettingsPack ());
             registry.add_pack (new TypingPack (() => dictation_wanted ()));
             registry.add_pack (new TimersPack ());
-            var before = registry.names ().length;
-            registry.add_pack (new Marble.CalendarPack ());
-            if (Mail.installed ()) {
-                registry.add_pack (new Marble.MailPack () {
-                    // Searching, reading and drafting: nothing that changes mail
-                    exclude = { "mail.label", "mail.mark_read", "mail.move_to_folder", "mail.list_folders" }
-                });
-            }
-            var names = registry.names ();
-            personal = names[before:names.length];
-            personal += "reminder.list";
+            personal = { "reminder.list" };
         } catch (Marble.ToolError e) {
             error ("A tool was refused: %s", e.message);
         }
         registry.provide ("settings.read", desktop);
         registry.provide ("settings.write", desktop);
-        var calendar = new Calendar ();
-        foreach (var permission in new string[] { "calendar.read", "calendar.write", "tasks.read", "tasks.write" }) {
-            registry.provide (permission, calendar);
-        }
         registry.provide ("mail.read", mail);
         registry.provide ("mail.write", mail);
         runner = new Marble.ToolRunner (local, registry, APP_ID) {
@@ -100,6 +95,91 @@ class Orby.Assistant : Object {
             }
         }
         register_files ();
+        apps.changed.connect (() => apps_stale = true);
+    }
+
+    /* Registers what the installed apps offer. Starts an app only the first time, and when it has changed. */
+    public async void load_apps () {
+        if (!apps_stale) return;
+        apps_stale = false;
+        GenericArray<Marble.AssistantApp> found;
+        try {
+            found = yield apps.load ();
+        } catch (Error e) {
+            debug ("%s", e.message);
+            apps_stale = true;
+            return;
+        }
+        var registry = runner.registry;
+        foreach (var name in provided.data) registry.remove (name);
+        provided = new GenericArray<string> ();
+        var mail_offers = false;
+        var prefixes = new GenericSet<string> (str_hash, str_equal);
+        prefixes.add ("app");
+        foreach (var name in registry.names ()) {
+            if (!name.has_prefix ("mail.")) prefixes.add (name.split (".")[0]);
+        }
+        foreach (var app in found.data) {
+            if (app.owner.id == "org.orbylis.mail") mail_offers = true;
+        }
+        register_old_mail (!mail_offers && Mail.installed ());
+        foreach (var offers in found.data) {
+            var prefix = Marble.AssistantApp.short_name (offers.owner.id);
+            // Two apps of the same short name: the second goes by its whole ID
+            if (!prefixes.add (prefix)) {
+                prefix = offers.owner.id.down ().replace (".", "_").replace ("-", "_");
+                prefixes.add (prefix);
+            }
+            offers.owner.waiting.connect (waiting_in);
+            var tools = offers.tools (prefix);
+            foreach (var tool in tools.data) {
+                try {
+                    registry.add (tool);
+                    provided.add (tool.name);
+                } catch (Marble.ToolError e) {
+                    warning ("%s: %s", offers.owner.id, e.message);
+                }
+            }
+        }
+    }
+
+    // Mail's tools as Marble's own pack, over the interface Mail had before
+    private void register_old_mail (bool wanted) {
+        var registry = runner.registry;
+        string[] old = { "mail.search", "mail.read_message", "mail.read_thread", "mail.draft_reply", "mail.draft_new" };
+        foreach (var name in old) {
+            unowned var tool = registry.find (name);
+            if (tool != null && tool.owner == null) registry.remove (name);
+        }
+        var kept = personal;
+        personal = {};
+        foreach (var name in kept) {
+            if (!name.has_prefix ("mail.")) personal += name;
+        }
+        if (!wanted) return;
+        try {
+            registry.add_pack (new Marble.MailPack () {
+                // Searching, reading and drafting: nothing that changes mail
+                exclude = { "mail.label", "mail.mark_read", "mail.move_to_folder", "mail.list_folders" }
+            });
+            foreach (var name in old) personal += name;
+        } catch (Marble.ToolError e) {
+            warning ("The mail tools: %s", e.message);
+        }
+    }
+
+    // Offers what the apps have. With many of them a model here gets a way to look for one instead of all at once
+    private void offer_apps (bool allowed) {
+        var registry = runner.registry;
+        registry.remove (FindAppTools.NAME);
+        var hold_back = allowed && agent == null && provided.length > MANY_TOOLS;
+        foreach (var name in provided.data) registry.find (name).offered = allowed && !hold_back;
+        if (!hold_back) return;
+        try {
+            registry.add (new FindAppTools (registry, provided));
+        } catch (Marble.ToolError e) {
+            warning ("Finding app tools: %s", e.message);
+        }
     }
 
     // The tools on the person's files, for the folders they chose
@@ -277,6 +357,10 @@ class Orby.Assistant : Object {
         return model.is_local || model.origin.has_prefix ("paired:");
     }
 
+    private void waiting_in (Marble.ToolOwner owner, string title) {
+        notice (_("Waiting for you in %s: %s").printf (owner.name, title));
+    }
+
     private static bool sharing () {
         var source = SettingsSchemaSource.get_default ();
         return source != null && source.lookup (APP_ID, true) != null
@@ -317,7 +401,20 @@ class Orby.Assistant : Object {
             return "";
         }
         in_use = with;
-        runner.remote = with;
+        if (with.offered != null) {
+            with.offered.owner.waiting.connect (waiting_in);
+            var offered = with.offered.tools ("app");
+            foreach (var tool in offered.data) {
+                try {
+                    runner.registry.add (tool);
+                    active.add (tool.name);
+                } catch (Marble.ToolError e) {
+                    debug ("%s", e.message);
+                }
+            }
+        } else {
+            runner.remote = with;
+        }
         if (with.context != "") {
             runner.visible_private = true;
             runner.visible_source = with.source;
@@ -357,6 +454,7 @@ class Orby.Assistant : Object {
     /** Asks one question. Returns null when nothing was sent. */
     public async string? ask (string question, Marble.ModelsClient.DeltaFunc on_delta, Cancellable cancel) throws Error {
         if (model == null) yield refresh ();
+        yield load_apps ();
         var asked = model;
         if (!asked.is_local && !(yield agreed (asked))) return null;
         if (!probed) {
@@ -371,6 +469,8 @@ class Orby.Assistant : Object {
         var near = is_near (asked);
         var allowed = near || sharing ();
         mail.near = near;
+        runner.local_model = near;
+        offer_apps (allowed);
         foreach (var name in personal) runner.registry.find (name).offered = allowed;
         foreach (var name in FILE_TOOLS) {
             unowned var tool = runner.registry.find (name);
@@ -378,26 +478,29 @@ class Orby.Assistant : Object {
         }
         var visible = new StringBuilder ();
         var about = yield take_app (asked, visible);
+        try {
+            return yield ask_with (asked, question, about, visible, allowed, on_delta, cancel);
+        } finally {
+            in_use = null;
+            // The tools of the app in use are for this question only
+            foreach (var name in active.data) runner.registry.remove (name);
+            active = new GenericArray<string> ();
+        }
+    }
+
+    private async string ask_with (Marble.ChatModel asked, string question, string context, StringBuilder visible, bool allowed,
+                                   Marble.ModelsClient.DeltaFunc on_delta, Cancellable cancel) throws Error {
+        var about = context;
         if (!allowed) {
             about += "\n\nThis model is not given the person's files, mail, calendar, tasks or reminders. If they ask about them, say that this can be allowed in Orby settings.";
         }
         if (allowed && folders.length > 0) about += "\n\nThe person's folders you may look in: %s".printf (string.joinv (", ", folders));
-        if (agent != null) {
-            try {
-                return yield ask_agent (system_prompt () + about, question, visible.str, on_delta, cancel);
-            } finally {
-                in_use = null;
-            }
-        }
+        if (agent != null) return yield ask_agent (system_prompt () + about, question, visible.str, on_delta, cancel);
         var client = paired[asked] ?? local;
         client.app_id = APP_ID;
         client.consent_given = !asked.is_local;
         runner.client = client;
-        try {
-            return yield runner.run (asked, system_prompt () + about, question, visible.str, on_delta, cancel);
-        } finally {
-            in_use = null;
-        }
+        return yield runner.run (asked, system_prompt () + about, question, visible.str, on_delta, cancel);
     }
 
     // The agent runs the loop; its tool calls come back here through the tool server and meet the same policy
@@ -406,7 +509,7 @@ class Orby.Assistant : Object {
         runner.begin_turn (question, visible);
         var tools = new ToolServer (runner, cancel);
         try {
-            return yield agent.ask (settings, system + "\n\n" + Marble.ToolRunner.TOOL_RULES,
+            return yield agent.ask (settings, system + "\n\n" + runner.tool_rules (),
                                     visible != "" ? "%s\n\n---\n%s".printf (question, visible) : question,
                                     { FileUtils.read_link ("/proc/self/exe"), "--mcp", tools.path }, on_delta, cancel);
         } finally {

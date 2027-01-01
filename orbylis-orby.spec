@@ -22,8 +22,6 @@ BuildRequires:  pkgconfig(gtk4)
 BuildRequires:  pkgconfig(granite-9)
 BuildRequires:  pkgconfig(marble-core-1)
 BuildRequires:  pkgconfig(marble-9)
-BuildRequires:  pkgconfig(libecal-2.0)
-BuildRequires:  pkgconfig(libedataserver-1.2)
 BuildRequires:  pkgconfig(tinysparql-3.0)
 BuildRequires:  pkgconfig(gstreamer-1.0)
 BuildRequires:  pkgconfig(gstreamer-app-1.0)
@@ -44,8 +42,6 @@ Requires:       wireplumber
 Requires:       orbylis-weather
 # The file index it searches
 Requires:       localsearch
-# The calendars and task lists it reads and adds to
-Requires:       evolution-data-server
 # Voice: recording and playing, turning words into sounds, the system voice, and dictation
 Requires:       pipewire-gstreamer
 Requires:       gstreamer1-plugins-base

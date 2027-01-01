@@ -236,8 +236,26 @@ class Orby.Window : Gtk.ApplicationWindow {
         answer = null;
     }
 
+    // Another app's tool is asked about in a dialog of its own when the window is there to hold it
+    private void ask_consent (Marble.PendingCall call) {
+        new Marble.ConsentDialog (this, call, assistant.runner.gate, assistant.runner.settings).present ();
+    }
+
     private void show_card (Marble.PendingCall call) {
-        var card = new Marble.ToolCard (call, assistant.runner.gate, assistant.runner.settings, Assistant.APP_ID);
+        var dialog = call.tool.owner != null && visible;
+        var card = new Marble.ToolCard (call, assistant.runner.gate, assistant.runner.settings, Assistant.APP_ID, dialog);
+        if (dialog) {
+            var shown = false;
+            call.changed.connect (() => {
+                if (call.state != Marble.CallState.ASKING || shown) return;
+                shown = true;
+                ask_consent (call);
+            });
+            if (call.state == Marble.CallState.ASKING) {
+                shown = true;
+                ask_consent (call);
+            }
+        }
         messages.append (card);
         answer = null;
         stack.visible_child_name = "talk";

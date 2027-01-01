@@ -1,6 +1,6 @@
 orby_test = executable(
     'orby-test',
-    tool_sources + files('OrbyTest.vala'),
+    tool_sources + files('OrbyTest.vala', 'FakeApp.vala'),
     dependencies: deps
 )
 test('orby', find_program('orby-test.sh'), args: [orby_test, meson.current_source_dir()], timeout: 120)
@@ -14,7 +14,7 @@ endif
 # Orby with an example app whose Ask panel is open; needs a headless display
 panel_test = executable(
     'orby-panel-test',
-    tool_sources + files('PanelTest.vala'),
+    tool_sources + files('PanelTest.vala', 'FakeApp.vala'),
     dependencies: deps
 )
 test('panel', find_program('panel-test.sh'), args: [panel_test, meson.current_source_dir(), meson.project_source_root() / 'data'],

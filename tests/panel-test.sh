@@ -7,9 +7,11 @@ command -v ${DBUS_DAEMON:-dbus-daemon} >/dev/null || { echo "no dbus-daemon: ski
 work=$(mktemp -d); trap 'kill $(jobs -p) 2>/dev/null; rm -rf $work' EXIT
 mkdir -p $work/data/applications $work/runtime $work/schemas; chmod 700 $work/runtime
 printf '[Desktop Entry]\nType=Application\nName=Writer\nExec=true\n' > $work/data/applications/org.example.Writer.desktop
+printf '[Desktop Entry]\nType=Application\nName=Calendar\nExec=true\nImplements=org.orbylis.AssistantTools1;\n' \
+    > $work/data/applications/org.example.calendar.desktop
 cp "$data/org.orbylis.orby.gschema.xml" $work/schemas/
 glib-compile-schemas $work/schemas
-export XDG_DATA_HOME=$work/data XDG_CONFIG_HOME=$work/config XDG_RUNTIME_DIR=$work/runtime
+export XDG_CACHE_HOME=$work/cache XDG_DATA_HOME=$work/data XDG_CONFIG_HOME=$work/config XDG_RUNTIME_DIR=$work/runtime
 export GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR=$work/schemas FAKE_LOG=$work/chat.log
 
 FAKE_ONLY_TOOLS=1 FAKE_REMOTE=1 FAKE_TOOLS="$here/panel-script.json" python3 -I "$here/fake-service.py" $work/api.sock &

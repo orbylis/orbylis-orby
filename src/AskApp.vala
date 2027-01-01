@@ -4,8 +4,9 @@
  */
 
 /*
- * An app with its Ask panel open, worked with over org.orbylis.Marble.AskPanel1. Its tools run in the app, under the
- * app's own policy and cards.
+ * An app with its Ask panel open. It offers what is open and its tools over org.orbylis.AssistantTools1 (the Active
+ * object); an app not yet updated for that is worked with over org.orbylis.Marble.AskPanel1, which stays for one release.
+ * Either way the tools run in the app, under the app's own policy and cards.
  */
 class Orby.AskApp : Marble.RemoteTools {
     private const string PATH = "/org/orbylis/Marble/AskPanel";
@@ -29,6 +30,9 @@ class Orby.AskApp : Marble.RemoteTools {
     /* What the panel shared, after read () */
     public string context { get; private set; default = ""; }
     public string? source { get; private set; default = null; }
+
+    /* The app over the shared contract; null for one that only knows AskPanel1, whose tools are then run as remote ones */
+    public Marble.AssistantApp? offered { get; private set; default = null; }
 
     private DBusConnection bus;
     private GenericArray<RemoteTool> tools = new GenericArray<RemoteTool> ();
@@ -69,10 +73,21 @@ class Orby.AskApp : Marble.RemoteTools {
             app.bus = bus;
             app.id = id;
             app.owner = owner;
-            var about = yield app.send ("Describe", null, 500);
-            if (!about.get_boolean_member ("open")) return null;
             var info = new DesktopAppInfo (id + ".desktop");
             app.name = info != null ? info.get_display_name () : id.substring (id.last_index_of_char ('.') + 1);
+            try {
+                var offered = yield Marble.AssistantApp.describe (bus, new Marble.ToolOwner (id, app.name,
+                    info != null && info.get_icon () != null ? info.get_icon ().to_string () : ""),
+                    owner, Marble.AssistantApp.ACTIVE_PATH, false, 500);
+                if (!offered.available) return null;
+                app.offered = offered;
+                app.is_private = offered.is_private;
+                return app;
+            } catch (Error e) {
+                debug ("%s: %s", id, e.message);
+            }
+            var about = yield app.send ("Describe", null, 500);
+            if (!about.get_boolean_member ("open")) return null;
             app.system_prompt = about.get_string_member ("system");
             app.is_private = about.get_boolean_member ("private");
             foreach (var node in about.get_array_member ("tools").get_elements ()) {
@@ -99,12 +114,27 @@ class Orby.AskApp : Marble.RemoteTools {
 
     /* Reads what the panel shares, for one question */
     public async void read () throws Error {
+        if (offered != null) {
+            var now = yield offered.get_context ();
+            context = word (now, "text");
+            var from_ = word (now, "source");
+            source = from_ != "" ? from_ : null;
+            system_prompt = word (now, "instructions");
+            var flag = now.lookup_value ("private", VariantType.BOOLEAN);
+            is_private = flag != null && flag.get_boolean ();
+            return;
+        }
         turn = Uuid.string_random ();
         var shared = yield send ("Read", null, 15000);
         context = shared.get_string_member ("context");
         var from = shared.get_string_member ("source");
         source = from != "" ? from : null;
         is_private = shared.get_boolean_member ("private");
+    }
+
+    private static string word (Variant dict, string key) {
+        var v = dict.lookup_value (key, VariantType.STRING);
+        return v != null ? v.get_string () : "";
     }
 
     public override Json.Array specs (Marble.ToolSupport support) {
