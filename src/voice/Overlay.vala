@@ -317,13 +317,12 @@ class Orby.Overlay : Gtk.Window {
         });
         card.add_controller (click);
 
-        // Only asked on Wayland: elsewhere (the tests' display) there is no such thing
+        // Anchored to no edge, so it is in the middle of the screen. Only asked on Wayland: elsewhere (the tests'
+        // display) there is no such thing
         if (Gdk.Display.get_default ().get_type ().name () == "GdkWaylandDisplay" && GtkLayerShell.is_supported ()) {
             GtkLayerShell.init_for_window (this);
             GtkLayerShell.set_namespace (this, "orby-voice");
             GtkLayerShell.set_layer (this, GtkLayerShell.Layer.OVERLAY);
-            GtkLayerShell.set_anchor (this, GtkLayerShell.Edge.BOTTOM, true);
-            GtkLayerShell.set_margin (this, GtkLayerShell.Edge.BOTTOM, 72);
             GtkLayerShell.set_keyboard_mode (this, GtkLayerShell.KeyboardMode.NONE);
         }
     }
