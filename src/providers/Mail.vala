@@ -45,7 +45,8 @@ class Orby.Mail : Object, Marble.MailProvider {
             var m = node.get_object ();
             all.add (new Marble.MailSummary () {
                 id = m.get_string_member ("id"), from = m.get_string_member ("from"),
-                subject = m.get_string_member ("subject"), date = m.get_string_member ("date")
+                subject = m.get_string_member ("subject"), date = m.get_string_member ("date"),
+                preview = m.get_string_member_with_default ("preview", "")
             });
         }
         if (found.get_object ().get_boolean_member ("incomplete")) {
