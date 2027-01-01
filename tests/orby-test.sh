@@ -20,6 +20,8 @@ printf '[Desktop Entry]\nType=Application\nName=Mail\nExec=true\n' > $work/data/
 # An app that offers tools; the test itself answers for it
 printf '[Desktop Entry]\nType=Application\nName=Calendar\nExec=true\nImplements=org.orbylis.AssistantTools1;\n' \
     > $work/data/applications/org.example.calendar.desktop
+# Without this cache GLib 2.91 does not list what the app implements
+update-desktop-database "$work/data/applications"
 mkdir -p $work/home
 export HOME=$work/home XDG_CACHE_HOME=$work/cache
 

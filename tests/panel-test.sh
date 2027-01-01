@@ -9,6 +9,8 @@ mkdir -p $work/data/applications $work/runtime $work/schemas; chmod 700 $work/ru
 printf '[Desktop Entry]\nType=Application\nName=Writer\nExec=true\n' > $work/data/applications/org.example.Writer.desktop
 printf '[Desktop Entry]\nType=Application\nName=Calendar\nExec=true\nImplements=org.orbylis.AssistantTools1;\n' \
     > $work/data/applications/org.example.calendar.desktop
+# Without this cache GLib 2.91 does not list what the app implements
+update-desktop-database "$work/data/applications"
 cp "$data/org.orbylis.orby.gschema.xml" $work/schemas/
 glib-compile-schemas $work/schemas
 export XDG_CACHE_HOME=$work/cache XDG_DATA_HOME=$work/data XDG_CONFIG_HOME=$work/config XDG_RUNTIME_DIR=$work/runtime
