@@ -36,6 +36,53 @@ class Orby.Speaker : Object {
     /** How loud what is being said now is, from 0 to 1 */
     public signal void level (double value);
 
+    private const string[] STATES = {
+        "AL", "Alabama", "AK", "Alaska", "AZ", "Arizona", "AR", "Arkansas", "CA", "California", "CO", "Colorado",
+        "CT", "Connecticut", "DE", "Delaware", "FL", "Florida", "GA", "Georgia", "HI", "Hawaii", "ID", "Idaho",
+        "IL", "Illinois", "IN", "Indiana", "IA", "Iowa", "KS", "Kansas", "KY", "Kentucky", "LA", "Louisiana",
+        "ME", "Maine", "MD", "Maryland", "MA", "Massachusetts", "MI", "Michigan", "MN", "Minnesota",
+        "MS", "Mississippi", "MO", "Missouri", "MT", "Montana", "NE", "Nebraska", "NV", "Nevada",
+        "NH", "New Hampshire", "NJ", "New Jersey", "NM", "New Mexico", "NY", "New York", "NC", "North Carolina",
+        "ND", "North Dakota", "OH", "Ohio", "OK", "Oklahoma", "OR", "Oregon", "PA", "Pennsylvania",
+        "RI", "Rhode Island", "SC", "South Carolina", "SD", "South Dakota", "TN", "Tennessee", "TX", "Texas",
+        "UT", "Utah", "VT", "Vermont", "VA", "Virginia", "WA", "Washington", "WV", "West Virginia",
+        "WI", "Wisconsin", "WY", "Wyoming"
+    };
+
+    private static string state (string code) {
+        for (var i = 0; i < STATES.length; i += 2) {
+            if (STATES[i] == code) return STATES[i + 1];
+        }
+        return code;
+    }
+
+    /*
+     * Temperatures and places as a person says them: "57 degrees", without the scale unless the answer has both, and
+     * "Hiram, Georgia". Only what follows a place name and a comma is read as a state.
+     */
+    private static string spoken (string text) throws RegexError {
+        var degrees = new Regex ("(\\d+(?:\\.\\d+)?)\\s*(?:[°º]\\s*([FC])\\b|([℉℃])|degrees ([FC])\\b|[°º])");
+        var fahrenheit = new Regex ("[°º]\\s*F\\b|℉|degrees F\\b|Fahrenheit").match (text);
+        var celsius = new Regex ("[°º]\\s*C\\b|℃|degrees C\\b|Celsius").match (text);
+        var out_ = degrees.replace_eval (text, -1, 0, 0, (match, result) => {
+            var number = match.fetch (1);
+            result.append (number).append (number == "1" ? " degree" : " degrees");
+            if (fahrenheit && celsius) {
+                var scale = "%s%s%s".printf (match.fetch (2) ?? "", match.fetch (3) ?? "", match.fetch (4) ?? "");
+                if (scale == "F" || scale == "℉") result.append (" Fahrenheit");
+                if (scale == "C" || scale == "℃") result.append (" Celsius");
+            }
+            return false;
+        });
+        // "Sure, OK" and the like are not places
+        var places = new Regex ("\\b(?!(?:Yes|No|Sure|Okay|Well|So|Hi|Hello|Thanks|Great|Alright),)"
+                                + "(\\p{Lu}[\\p{L}.'-]*), ([A-Z]{2})(?![\\p{L}\\p{N}'-])");
+        return places.replace_eval (out_, -1, 0, 0, (match, result) => {
+            result.append (match.fetch (1)).append (", ").append (state (match.fetch (2)));
+            return false;
+        });
+    }
+
     /* The words as they are to be heard: without Markdown, addresses or symbols a voice would spell out */
     public static string plain (string text) {
         try {
@@ -44,7 +91,7 @@ class Orby.Speaker : Object {
             out_ = new Regex ("https?://\\S+").replace (out_, -1, 0, " ");
             out_ = new Regex ("^\\s*([-*•]|#{1,6})\\s+", RegexCompileFlags.MULTILINE).replace (out_, -1, 0, "");
             out_ = new Regex ("[*_`#|>]+").replace (out_, -1, 0, "");
-            return out_.strip ();
+            return spoken (out_).strip ();
         } catch (RegexError e) {
             error ("%s", e.message);
         }

@@ -256,6 +256,11 @@ async void run_tests (Gtk.Application app) throws Error {
 
     yield settling_microphone ();
 
+    assert (Orby.Speaker.plain ("It is 57 °F in Hiram, GA.") == "It is 57 degrees in Hiram, Georgia.");
+    assert (Orby.Speaker.plain ("**High 61°F**, low 1° in Portland, OR") == "High 61 degrees, low 1 degree in Portland, Oregon");
+    assert (Orby.Speaker.plain ("14°C is 57°F") == "14 degrees Celsius is 57 degrees Fahrenheit");
+    assert (Orby.Speaker.plain ("Sure, OK. Your ID is on Gate 4F, Washington, DC.") == "Sure, OK. Your ID is on Gate 4F, Washington, DC.");
+
     if (!voices) return;
 
     // What is heard as "Hey Orby" is what the voice says, and near misses are not
