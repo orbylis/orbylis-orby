@@ -10,8 +10,8 @@ namespace Orby {
             .orby-answer { padding: 0 4px; }
             .orby-note { opacity: 0.7; font-size: 0.92em; }
             .orby-overlay { background: none; box-shadow: none; }
-            .orby-card { background: alpha(@window_bg_color, 0.97); color: @window_fg_color; border-radius: 24px;
-                         padding: 12px 18px 14px; border: 1px solid alpha(@window_fg_color, 0.18); }
+            .orby-card { background: alpha(@theme_bg_color, 0.97); color: @theme_fg_color; border-radius: 24px;
+                         padding: 12px 18px 14px; border: 1px solid alpha(@theme_fg_color, 0.18); }
             .orby-state { color: @accent_color; font-weight: 600; font-size: 0.92em; }
             .orby-card.orby-needs-you .orby-state { color: #cc7a00; }
             .orby-heard { opacity: 0.65; font-size: 0.92em; }
