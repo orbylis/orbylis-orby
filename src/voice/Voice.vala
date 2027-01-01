@@ -163,7 +163,7 @@ class Orby.Voice : Object {
             rest ();
             return;
         }
-        overlay.show_said (Speaker.plain (reply));
+        overlay.show_said (Speaker.shown (Speaker.plain (reply)));
         if (settings.get_string ("speak") != "never") {
             overlay.show_state (Orb.State.SPEAKING);
             yield say (reply);

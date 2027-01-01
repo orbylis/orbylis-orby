@@ -293,10 +293,12 @@ class Orby.Window : Gtk.ApplicationWindow {
                 // Words that arrive after the person started over belong to nothing
                 if (mine.is_cancelled ()) return;
                 if (answer == null) answer = words ("", "orby-answer");
-                answer.label += piece;
                 had_words = true;
                 reply_so_far.append (piece);
-                this.said (reply_so_far.str);
+                // Written from the whole, since a piece may end in the middle of a date
+                var written = Speaker.shown (reply_so_far.str);
+                answer.label = written;
+                this.said (written);
             }, mine);
             if (reply != null && reply.strip () == "" && !had_words && !mine.is_cancelled ()) show_note (_("The model gave no answer."));
         } catch (IOError.CANCELLED e) {

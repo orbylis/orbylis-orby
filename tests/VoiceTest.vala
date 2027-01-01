@@ -256,15 +256,18 @@ async void run_tests (Gtk.Application app) throws Error {
 
     yield settling_microphone ();
 
-    assert (Orby.Speaker.plain ("It is 57 °F in Hiram, GA.") == "It is 57 degrees in Hiram, Georgia.");
-    assert (Orby.Speaker.plain ("**High 61°F**, low 1° in Portland, OR") == "High 61 degrees, low 1 degree in Portland, Oregon");
-    assert (Orby.Speaker.plain ("14°C is 57°F") == "14 degrees Celsius is 57 degrees Fahrenheit");
-    assert (Orby.Speaker.plain ("Sure, OK. Your ID is on Gate 4F, Washington, DC.") == "Sure, OK. Your ID is on Gate 4F, Washington, DC.");
+    assert (Orby.Speaker.aloud ("It is 57 °F in Hiram, GA.") == "It is 57 degrees in Hiram, Georgia.");
+    assert (Orby.Speaker.aloud ("**High 61°F**, low 1° in Portland, OR") == "High 61 degrees, low 1 degree in Portland, Oregon");
+    assert (Orby.Speaker.aloud ("14°C is 57°F") == "14 degrees Celsius is 57 degrees Fahrenheit");
+    assert (Orby.Speaker.aloud ("Sure, OK. Your ID is on Gate 4F, Washington, DC.") == "Sure, OK. Your ID is on Gate 4F, Washington, DC.");
 
-    assert (Orby.Speaker.plain ("Paid on January 4, 2027 and Dec. 31.") == "Paid on January 4th, 2027 and December 31st.");
-    assert (Orby.Speaker.plain ("May 2, Mar 3, June 11-13") == "May 2nd, March 3rd, June 11th to 13th");
-    assert (Orby.Speaker.plain ("January 2027, March 4th, Marble 9") == "January 2027, March 4th, Marble 9");
-    assert (Orby.Speaker.plain ("January 4", false) == "January 4");
+    assert (Orby.Speaker.aloud ("Paid on January 4, 2027 and Dec. 31.") == "Paid on January 4th, 2027 and December 31st.");
+    assert (Orby.Speaker.aloud ("May 2, Mar 3, June 11-13") == "May 2nd, March 3rd, June 11th to 13th");
+    assert (Orby.Speaker.aloud ("January 2027, March 4th, Marble 9") == "January 2027, March 4th, Marble 9");
+    assert (Orby.Speaker.aloud ("January 4", false) == "January 4");
+
+    assert (Orby.Speaker.shown ("**57 °F** on January 4", true) == "**57 °F** on January 4th");
+    assert (Orby.Speaker.shown ("January 4", false) == "January 4");
 
     if (!voices) return;
 

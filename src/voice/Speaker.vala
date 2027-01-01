@@ -68,7 +68,7 @@ class Orby.Speaker : Object {
     }
 
     // "Jan. 4" and "January 4-6" as an American says them: "January 4th", "January 4th to 6th"
-    private static string dated (string text) throws RegexError {
+    private static string ordinals (string text) throws RegexError {
         var day = "(3[01]|[12]\\d|0?[1-9])(?![\\p{L}\\p{N}:%]|[.,/]\\d)";
         var dates = new Regex ("\\b(January|February|March|April|May|June|July|August|September|October|November|December"
                                + "|(?:Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec)\\b\\.?)\\s+" + day
@@ -83,6 +83,31 @@ class Orby.Speaker : Object {
             if (last != null && last != "") result.append (" to ").append (ordinal (last));
             return false;
         });
+    }
+
+    // Whether the person reads and hears US English
+    public static bool in_us () {
+        return Intl.get_language_names ()[0].has_prefix ("en_US");
+    }
+
+    /* The answer as it is shown: with dates written out where the person's English is American */
+    public static string shown (string text, bool american = in_us ()) {
+        try {
+            return american ? ordinals (text) : text;
+        } catch (RegexError e) {
+            error ("%s", e.message);
+        }
+    }
+
+    /* The words as they are to be heard */
+    public static string aloud (string text, bool american = true) {
+        try {
+            var out_ = spoken (plain (text));
+            if (american) out_ = ordinals (out_);
+            return out_.strip ();
+        } catch (RegexError e) {
+            error ("%s", e.message);
+        }
     }
 
     /*
@@ -112,16 +137,14 @@ class Orby.Speaker : Object {
         });
     }
 
-    /* The words as they are to be heard: without Markdown, addresses or symbols a voice would spell out */
-    public static string plain (string text, bool american = true) {
+    /* The words without the marks of writing: Markdown, addresses or symbols a voice would spell out */
+    public static string plain (string text) {
         try {
             var out_ = new Regex ("```.*?```", RegexCompileFlags.DOTALL).replace (text, -1, 0, " ");
             out_ = new Regex ("\\[([^\\]]*)\\]\\([^)]*\\)").replace (out_, -1, 0, "\\1");
             out_ = new Regex ("https?://\\S+").replace (out_, -1, 0, " ");
             out_ = new Regex ("^\\s*([-*•]|#{1,6})\\s+", RegexCompileFlags.MULTILINE).replace (out_, -1, 0, "");
             out_ = new Regex ("[*_`#|>]+").replace (out_, -1, 0, "");
-            out_ = spoken (out_);
-            if (american) out_ = dated (out_);
             return out_.strip ();
         } catch (RegexError e) {
             error ("%s", e.message);
@@ -174,7 +197,7 @@ class Orby.Speaker : Object {
     public async void say (string text, string voice, double speed, double volume) {
         stop ();
         var mine = ++said;
-        var words = plain (text, !voice.has_prefix ("b"));
+        var words = aloud (text, !voice.has_prefix ("b"));
         if (words == "") return;
         speaking = true;
         if (voice != SYSTEM && tts == null && FileUtils.test (VoiceModels.speech_dir (), FileTest.IS_DIR)) {
