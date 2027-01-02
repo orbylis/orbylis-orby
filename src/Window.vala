@@ -23,6 +23,7 @@ class Orby.Window : Gtk.ApplicationWindow {
     private Gtk.Box chip = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6) { halign = Gtk.Align.START, visible = false };
     private Gtk.Label chip_label = new Gtk.Label ("");
     private uint looking = 0;
+    private uint following = 0;
 
     /** The words of the answer so far */
     public signal void said (string so_far);
@@ -49,7 +50,8 @@ class Orby.Window : Gtk.ApplicationWindow {
         header.add_css_class (Granite.STYLE_CLASS_FLAT);
         header.pack_start (again);
         header.pack_end (settings);
-        set_titlebar (header);
+        // The header is part of the page, so that Stained Glass can show the window as one pane
+        set_titlebar (new Gtk.Box (Gtk.Orientation.HORIZONTAL, 0) { visible = false });
 
         var welcome = new Granite.Placeholder (_("How can I help?")) {
             icon = new ThemedIcon ("org.orbylis.orby"),
@@ -103,10 +105,12 @@ class Orby.Window : Gtk.ApplicationWindow {
             });
         });
 
-        var box = new Gtk.Box (Gtk.Orientation.VERTICAL, 0);
-        box.append (stack);
-        box.append (bottom);
-        child = box;
+        stack.vexpand = true;
+        var page = new Marble.FlatPage ();
+        page.append (header);
+        page.append (stack);
+        page.append (bottom);
+        child = page;
 
         var keys = new Gtk.EventControllerKey () { propagation_phase = Gtk.PropagationPhase.CAPTURE };
         keys.key_pressed.connect ((keyval) => {
@@ -198,9 +202,15 @@ class Orby.Window : Gtk.ApplicationWindow {
         chip.tooltip_text = _("Its Ask panel is open. What it shows goes with your question, and Orby can make suggestions there.");
     }
 
+    // The newest words stay in view. Not at once: a move made while the conversation is being measured is lost
     private void follow () {
-        var a = scroller.vadjustment;
-        a.value = a.upper - a.page_size;
+        if (following != 0) return;
+        following = Idle.add (() => {
+            following = 0;
+            var a = scroller.vadjustment;
+            a.value = a.upper - a.page_size;
+            return Source.REMOVE;
+        });
     }
 
     private Gtk.Label words (string text, string style) {

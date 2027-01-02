@@ -147,6 +147,8 @@ async void run_tests (Gtk.Application app) throws Error {
     window.present ();
     window.wake ();
     yield settle (800);
+    // One flat page with its header, which Stained Glass shows as glass
+    assert (window.has_css_class ("glass"));
     window.visible = false;
 
     var voices = Environment.get_variable ("HAVE_VOICE_MODELS") != null;
