@@ -281,7 +281,8 @@ class Orby.Window : Gtk.ApplicationWindow {
         entry.text = "";
         ask.begin (question, (o, res) => {
             var reply = ask.end (res);
-            if (reply != null) answered (reply);
+            // With no words, there may still be a song waiting to start
+            if (reply != null || assistant.runner.has_deferred) answered (reply ?? "");
         });
     }
 

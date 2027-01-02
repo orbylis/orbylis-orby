@@ -78,6 +78,8 @@ class Orby.Assistant : Object {
         registry.provide ("mail.write", mail);
         runner = new Marble.ToolRunner (local, registry, APP_ID) {
             keep_history = true,
+            // A song starts once the answer has been said, not over it
+            defers = true,
             last_round_prompt = "Answer now with what you have."
         };
         var source = SettingsSchemaSource.get_default ();

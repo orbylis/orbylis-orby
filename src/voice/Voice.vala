@@ -157,7 +157,9 @@ class Orby.Voice : Object {
             return;
         }
         if (reply == null || reply.strip () == "") {
-            // Something went wrong; the window says what
+            // Something went wrong; the window says what. What a tool had ready is still done
+            yield start_held ();
+            if (mine != turn) return;
             window.present ();
             overlay.done (0);
             rest ();
@@ -166,19 +168,37 @@ class Orby.Voice : Object {
         overlay.show_said (Speaker.shown (Speaker.plain (reply)));
         if (settings.get_string ("speak") != "never") {
             overlay.show_state (Orb.State.SPEAKING);
-            yield say (reply);
+            yield say (reply, true);
             if (mine != turn) return;
             overlay.done ();
         } else {
+            yield start_held ();
+            if (mine != turn) return;
             overlay.done (8000);
         }
         rest ();
     }
 
-    public async void say (string text) {
+    /* A typed question was answered */
+    public async void answered (string reply, bool aloud) {
+        if (aloud && reply.strip () != "") yield say (reply, true);
+        else yield start_held ();
+    }
+
+    // What a tool left until the answer was given, such as starting a song
+    private async void start_held () {
+        if (!assistant.runner.has_deferred) return;
+        yield assistant.runner.start_deferred ();
+        yield MediaPack.give_way ();
+    }
+
+    /* then_start: this is the answer, and what waited for it starts before anything paused goes on */
+    public async void say (string text, bool then_start = false) {
+        var mine = turn;
         saying++;
         yield MediaPack.hold ();
         yield speaker.say (text, settings.get_string ("voice"), settings.get_double ("speed"), settings.get_double ("volume"));
+        if (then_start && mine == turn) yield start_held ();
         saying--;
         if (saying == 0 && !in_turn) yield MediaPack.resume ();
     }

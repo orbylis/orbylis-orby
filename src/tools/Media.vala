@@ -70,6 +70,22 @@ class Orby.MediaPack : Marble.ToolPack {
         }
     }
 
+    /** Something was started meanwhile: what hold () paused stays paused, so as not to play over it */
+    public static async void give_way () {
+        if (held == null) return;
+        try {
+            var found = yield players ();
+            foreach (var p in found.data) {
+                if (p.status == "Playing" && !p.waiting) {
+                    held = null;
+                    return;
+                }
+            }
+        } catch (Error e) {
+            debug ("%s", e.message);
+        }
+    }
+
     /** The players there are, the one that is playing first */
     public static async GenericArray<Running> players () throws Error {
         var bus = yield Bus.get (BusType.SESSION);

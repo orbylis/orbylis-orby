@@ -20,7 +20,9 @@ BuildRequires:  pkgconfig(json-glib-1.0)
 BuildRequires:  pkgconfig(libsoup-3.0)
 BuildRequires:  pkgconfig(gtk4)
 BuildRequires:  pkgconfig(granite-9)
+# ToolRunner.defers, for a song that starts after the answer
 BuildRequires:  pkgconfig(marble-core-1)
+BuildRequires:  orbylis-marble-core-devel >= 27.0-35
 BuildRequires:  pkgconfig(marble-9)
 BuildRequires:  pkgconfig(tinysparql-3.0)
 BuildRequires:  pkgconfig(gstreamer-1.0)
@@ -35,6 +37,7 @@ BuildRequires:  dbus-daemon
 BuildRequires:  /usr/bin/glib-compile-schemas
 BuildRequires:  gstreamer1-plugins-base
 BuildRequires:  gstreamer1-plugins-good
+Requires:       orbylis-marble-core >= 27.0-35
 Requires:       orbylis-models
 # wpctl, for the volume
 Requires:       wireplumber

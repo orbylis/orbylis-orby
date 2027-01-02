@@ -69,7 +69,7 @@ class Orby.Application : Gtk.Application {
         window.silence_wanted.connect (() => voice.speaker.stop ());
         window.setup_wanted.connect (() => voice_service.fetch.begin ());
         window.answered.connect ((reply) => {
-            if (new GLib.Settings (Assistant.APP_ID).get_string ("speak") == "always") voice.say.begin (reply);
+            voice.answered.begin (reply, new GLib.Settings (Assistant.APP_ID).get_string ("speak") == "always");
         });
     }
 
